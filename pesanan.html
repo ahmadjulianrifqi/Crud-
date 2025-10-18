@@ -1,10 +1,11 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="id">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Pesanan Anda</title>
 <script src="https://cdn.tailwindcss.com"></script>
+<script src="auth.js"></script>
 </head>
 <body class="bg-slate-100">
 
@@ -15,26 +16,42 @@
 </div>
 
 <div class="pt-20 container mx-auto p-5">
-    <h2 class="text-2xl font-bold mb-4">Pesanan Anda</h2>
-    <div id="cartContainer" class="space-y-4"></div>
+    <h2 class="text-2xl font-bold mb-1">Pesanan Anda</h2>
+    <div id="userInfo" class="text-sm text-gray-600 mb-4"></div>
 
-    <div class="mt-5">
-        <h3 class="text-xl font-semibold mb-2">Metode Pembayaran</h3>
-        <select id="paymentMethod" class="w-full p-2 rounded bg-slate-200 mb-3">
-            <option value="" disabled selected>Pilih metode pembayaran</option>
-            <optgroup label="Bank">
-                <option value="bca">BCA</option>
-                <option value="bri">BRI</option>
-                <option value="mandiri">Mandiri</option>
-                <option value="muamalat">Muamalat</option>
-            </optgroup>
-            <optgroup label="E-Wallet">
-                <option value="ovo">OVO</option>
-                <option value="dana">Dana</option>
-                <option value="shopeepay">ShopeePay</option>
-            </optgroup>
-        </select>
-        <button id="checkoutBtn" class="bg-emerald-500 text-white px-4 py-2 rounded hover:bg-emerald-600">Bayar Sekarang</button>
+    <!-- Keranjang -->
+    <div class="mb-8">
+      <h3 class="text-xl font-semibold mb-2">Keranjang</h3>
+      <div id="cartContainer" class="space-y-4"></div>
+
+      <div class="mt-5">
+          <h3 class="text-xl font-semibold mb-2">Metode Pembayaran</h3>
+          <select id="paymentMethod" class="w-full p-2 rounded bg-slate-200 mb-3">
+              <option value="" disabled selected>Pilih metode pembayaran</option>
+              <optgroup label="Bank">
+                  <option value="bca">BCA</option>
+                  <option value="bri">BRI</option>
+                  <option value="mandiri">Mandiri</option>
+                  <option value="muamalat">Muamalat</option>
+              </optgroup>
+              <optgroup label="E-Wallet">
+                  <option value="ovo">OVO</option>
+                  <option value="dana">Dana</option>
+                  <option value="shopeepay">ShopeePay</option>
+              </optgroup>
+          </select>
+          <div class="flex gap-2">
+            <button id="checkoutBtn" class="bg-emerald-500 text-white px-4 py-2 rounded hover:bg-emerald-600">Bayar Sekarang</button>
+            <a href="index.html" class="px-4 py-2 rounded ring-1 ring-emerald-500 text-emerald-600 hover:bg-emerald-50">Tambah Belanja</a>
+          </div>
+      </div>
+    </div>
+
+    <!-- Riwayat Pesanan -->
+    <div class="mt-10">
+      <h3 class="text-xl font-semibold mb-2">Riwayat Pesanan Saya</h3>
+      <div id="ordersList" class="space-y-4"></div>
+      <p id="ordersEmpty" class="text-gray-500 hidden">Belum ada pesanan.</p>
     </div>
 </div>
 
@@ -51,89 +68,199 @@
 </div>
 
 <script>
-const cart = JSON.parse(localStorage.getItem('cart')) || [];
+// ==== Auth guard ====
+const current = (typeof auth !== 'undefined' && auth.getCurrentUser) ? auth.getCurrentUser() : null;
+if(!current){
+  alert('Silakan login terlebih dahulu.');
+  window.location.href = 'login.html';
+}
+
+// ==== DOM ====
 const container = document.getElementById('cartContainer');
+const ordersList = document.getElementById('ordersList');
+const ordersEmpty = document.getElementById('ordersEmpty');
+const userInfo = document.getElementById('userInfo');
+
 const paymentMethod = document.getElementById('paymentMethod');
 const receiptModal = document.getElementById('receiptModal');
 const receiptContent = document.getElementById('receiptContent');
 const closeReceipt = document.getElementById('closeReceipt');
 const printReceipt = document.getElementById('printReceipt');
+const checkoutBtn = document.getElementById('checkoutBtn');
 
+userInfo.textContent = `Masuk sebagai: ${current?.name || current?.email || '-'}`;
+
+// ==== Utils ====
+function readCart(){ try { return JSON.parse(localStorage.getItem('cart')) || []; } catch(e){ return []; } }
+function writeCart(items){ localStorage.setItem('cart', JSON.stringify(items)); }
+function clearCart(){ localStorage.removeItem('cart'); }
+
+function readOrders(){ try { return JSON.parse(localStorage.getItem('orders')) || []; } catch(e){ return []; } }
+function writeOrders(orders){ localStorage.setItem('orders', JSON.stringify(orders)); }
+
+function fmtIDR(n){ return Number(n||0).toLocaleString('id-ID'); }
+
+const logos = {
+    bca: 'https://upload.wikimedia.org/wikipedia/commons/7/7e/BCA_logo.svg',
+    bri: 'https://upload.wikimedia.org/wikipedia/commons/0/05/BRI_logo.svg',
+    mandiri: 'https://upload.wikimedia.org/wikipedia/commons/2/2c/Mandiri_logo.svg',
+    muamalat: 'https://upload.wikimedia.org/wikipedia/commons/8/81/Bank_Muamalat_logo.svg',
+    ovo: 'https://seeklogo.com/images/O/ovo-logo-FFCC00B02B-seeklogo.com.png',
+    dana: 'https://upload.wikimedia.org/wikipedia/commons/8/86/Dana_logo.svg',
+    shopeepay: 'https://upload.wikimedia.org/wikipedia/commons/3/3f/ShopeePay_logo.svg'
+};
+
+// ==== Render Keranjang ====
 function renderCart() {
-    container.innerHTML = '';
-    if(cart.length === 0){
-        container.innerHTML = '<p class="text-gray-500">Belum ada pesanan.</p>';
-        return;
-    }
+  const cart = readCart();
+  container.innerHTML = '';
 
-    cart.forEach((item, index) => {
-        const div = document.createElement('div');
-        div.className = "bg-white p-3 rounded shadow flex justify-between items-center";
-        div.innerHTML = `
-            <span>${item.name}</span>
-            <div class="flex items-center gap-2">
-                <span>Rp. ${item.price.toLocaleString()}</span>
-                <button onclick="removeItem(${index})" class="text-red-500 hover:text-red-700">Hapus</button>
-            </div>
-        `;
-        container.appendChild(div);
-    });
+  if(cart.length === 0){
+      container.innerHTML = '<p class="text-gray-500">Keranjang kosong. Silakan tambah belanja dari halaman utama.</p>';
+      return;
+  }
 
-    const total = cart.reduce((acc, cur) => acc + cur.price, 0);
-    const totalDiv = document.createElement('div');
-    totalDiv.className = "bg-emerald-100 p-3 rounded shadow font-bold flex justify-between";
-    totalDiv.innerHTML = `<span>Total</span><span>Rp. ${total.toLocaleString()}</span>`;
-    container.appendChild(totalDiv);
+  cart.forEach((item, index) => {
+      const div = document.createElement('div');
+      div.className = "bg-white p-3 rounded shadow flex justify-between items-center";
+      div.innerHTML = `
+          <span>${item.name}</span>
+          <div class="flex items-center gap-2">
+              <span>Rp. ${fmtIDR(item.price)}</span>
+              <button data-remove="${index}" class="text-red-500 hover:text-red-700">Hapus</button>
+          </div>
+      `;
+      container.appendChild(div);
+  });
+
+  const total = cart.reduce((acc, cur) => acc + (Number(cur.price)||0), 0);
+  const totalDiv = document.createElement('div');
+  totalDiv.className = "bg-emerald-100 p-3 rounded shadow font-bold flex justify-between";
+  totalDiv.innerHTML = `<span>Total</span><span>Rp. ${fmtIDR(total)}</span>`;
+  container.appendChild(totalDiv);
 }
 
-function removeItem(index){
-    cart.splice(index, 1);
-    localStorage.setItem('cart', JSON.stringify(cart));
-    renderCart();
-}
-
-renderCart();
-
-document.getElementById('checkoutBtn').addEventListener('click', () => {
-    if(cart.length === 0) return alert("Belum ada pesanan!");
-    if(!paymentMethod.value) return alert("Pilih metode pembayaran terlebih dahulu!");
-
-    const total = cart.reduce((acc, cur) => acc + cur.price, 0);
-    const method = paymentMethod.value;
-
-    // Tentukan logo bank/ewalet
-    const logos = {
-        bca: 'https://upload.wikimedia.org/wikipedia/commons/7/7e/BCA_logo.svg',
-        bri: 'https://upload.wikimedia.org/wikipedia/commons/0/05/BRI_logo.svg',
-        mandiri: 'https://upload.wikimedia.org/wikipedia/commons/2/2c/Mandiri_logo.svg',
-        muamalat: 'https://upload.wikimedia.org/wikipedia/commons/8/81/Bank_Muamalat_logo.svg',
-        ovo: 'https://seeklogo.com/images/O/ovo-logo-FFCC00B02B-seeklogo.com.png',
-        dana: 'https://upload.wikimedia.org/wikipedia/commons/8/86/Dana_logo.svg',
-        shopeepay: 'https://upload.wikimedia.org/wikipedia/commons/3/3f/ShopeePay_logo.svg'
-    };
-    const logoImg = logos[method] || '';
-
-    // Tanggal & waktu
-    const date = new Date().toLocaleString();
-
-    // Buat struk
-    receiptContent.innerHTML = `
-        <div class="text-center mb-3">${logoImg ? `<img src="${logoImg}" class="w-20 mx-auto mb-2">` : ''}</div>
-        ${cart.map(item => `<div class="flex justify-between border-b py-1"><span>${item.name}</span><span>Rp. ${item.price.toLocaleString()}</span></div>`).join('')}
-        <div class="flex justify-between font-bold border-t pt-1"><span>Total</span><span>Rp. ${total.toLocaleString()}</span></div>
-        <div class="mt-2">Metode: ${method.toUpperCase()}</div>
-        <div>Tanggal: ${date}</div>
-    `;
-
-    receiptModal.classList.remove('hidden');
-
-    // Hapus cart setelah bayar
-    localStorage.removeItem('cart');
-    renderCart();
+// Delegasi hapus item keranjang
+container.addEventListener('click', (e)=>{
+  const t = e.target;
+  if(!(t instanceof HTMLElement)) return;
+  const idx = t.getAttribute('data-remove');
+  if(idx === null) return;
+  const cart = readCart();
+  cart.splice(parseInt(idx,10),1);
+  writeCart(cart);
+  renderCart();
 });
 
-closeReceipt.addEventListener('click', () => receiptModal.classList.add('hidden'));
+// ==== Render Riwayat Pesanan ====
+function renderOrders(){
+  const all = readOrders();
+  const mine = all.filter(o => o.userEmail === current.email)
+                  .sort((a,b)=> new Date(b.createdAt) - new Date(a.createdAt));
+
+  ordersList.innerHTML = '';
+  if(mine.length === 0){
+    ordersEmpty.classList.remove('hidden');
+    return;
+  }
+  ordersEmpty.classList.add('hidden');
+
+  mine.forEach(o=>{
+    const wrap = document.createElement('div');
+    wrap.className = 'bg-white p-4 rounded shadow';
+    wrap.innerHTML = `
+      <div class="flex justify-between items-start">
+        <div>
+          <div class="font-semibold">#${o.id}</div>
+          <div class="text-xs text-gray-500">${new Date(o.createdAt).toLocaleString('id-ID')}</div>
+        </div>
+        <button class="text-red-600 hover:text-red-700" data-del="${o.id}">Hapus Pesanan</button>
+      </div>
+      <div class="mt-2 divide-y">
+        ${(o.items||[]).map(it=>`
+          <div class="py-2 flex justify-between">
+            <span>${it.name}${it.type?` <span class="italic text-gray-400">(${it.type})</span>`:''}</span>
+            <span>Rp. ${fmtIDR(it.price)}</span>
+          </div>
+        `).join('')}
+      </div>
+      <div class="mt-2 text-right font-bold">Total: Rp. ${fmtIDR(o.total)}</div>
+    `;
+    ordersList.appendChild(wrap);
+  });
+}
+
+// Delegasi hapus pesanan
+ordersList.addEventListener('click', (e)=>{
+  const t = e.target;
+  if(!(t instanceof HTMLElement)) return;
+  const oid = t.getAttribute('data-del');
+  if(!oid) return;
+  if(!confirm('Hapus pesanan ini?')) return;
+  const all = readOrders();
+  const next = all.filter(o => !(o.id === oid && o.userEmail === current.email));
+  writeOrders(next);
+  renderOrders();
+});
+
+// ==== Checkout ====
+checkoutBtn.addEventListener('click', () => {
+  const cart = readCart();
+  if(cart.length === 0) return alert("Belum ada pesanan!");
+  if(!paymentMethod.value) return alert("Pilih metode pembayaran terlebih dahulu!");
+
+  const total = cart.reduce((acc, cur) => acc + (Number(cur.price)||0), 0);
+  const method = paymentMethod.value;
+
+  const newOrder = {
+    id: 'ord_' + Date.now(),
+    userEmail: current.email,
+    items: cart.map(it=>({ name: it.name, price: Number(it.price)||0, type: it.type, image: it.image })),
+    total,
+    createdAt: new Date().toISOString()
+  };
+
+  const all = readOrders();
+  all.push(newOrder);
+  writeOrders(all);
+
+  // Struk
+  const logoImg = logos[method] || '';
+  const date = new Date().toLocaleString('id-ID');
+
+  receiptContent.innerHTML = `
+      <div class="text-center mb-3">${logoImg ? `<img src="${logoImg}" class="w-20 mx-auto mb-2">` : ''}</div>
+      ${(newOrder.items||[]).map(item => `
+        <div class="flex justify-between border-b py-1">
+          <span>${item.name}${item.type ? ` <span class="italic text-gray-400">(${item.type})</span>` : ''}</span>
+          <span>Rp. ${fmtIDR(item.price)}</span>
+        </div>
+      `).join('')}
+      <div class="flex justify-between font-bold border-t pt-1"><span>Total</span><span>Rp. ${fmtIDR(newOrder.total)}</span></div>
+      <div class="mt-2">Order ID: <span class="font-mono">${newOrder.id}</span></div>
+      <div>Metode: ${String(method).toUpperCase()}</div>
+      <div>Tanggal: ${date}</div>
+  `;
+
+  // Kosongkan keranjang, render ulang
+  clearCart();
+  renderCart();
+  renderOrders();
+
+  receiptModal.classList.remove('hidden');
+});
+
+// Modal controls
+closeReceipt.addEventListener('click', () => {
+  receiptModal.classList.add('hidden');
+  // Kembali ke index setelah tutup struk
+  window.location.href = 'index.html';
+});
 printReceipt.addEventListener('click', () => window.print());
+
+// Initial render
+renderCart();
+renderOrders();
 </script>
 
 </body>

@@ -32,6 +32,7 @@ html{ scroll-behavior: smooth; }
     </div>
 </div>
 
+
 <!-- Mobile Menu -->
 <div id="mobileMenu" class="bg-black text-white fixed top-0 left-0 w-full max-h-1/2 hidden flex-col justify-center items-center gap-3 z-50 overflow-hidden">
     <button class="absolute top-2 right-3 text-2xl hover:text-red-500" onclick="closeMobileMenu()">&#10005;</button>
@@ -41,30 +42,83 @@ html{ scroll-behavior: smooth; }
 </div>
 
 <div class="container mx-auto py-10 mt-20">
-    <h1 class="text-3xl font-bold mb-5 text-center">Profil Saya</h1>
-
-    <!-- Profil Card -->
-    <div class="bg-white shadow-md rounded-xl p-5 max-w-md mx-auto text-center">
-        <div class="w-24 h-24 rounded-full bg-gray-400 mx-auto flex justify-center items-center text-white text-2xl font-bold mb-5" id="profileInitials">AJ</div>
-        <p class="text-xl font-semibold mb-2" id="userName">Ahmad Julian</p>
-
-        <div class="space-y-3 text-left">
-            <label class="block font-medium">Alamat</label>
-            <input type="text" id="address" class="w-full p-2 border rounded-lg bg-slate-200">
-            <label class="block font-medium">No HP</label>
-            <input type="text" id="phone" class="w-full p-2 border rounded-lg bg-slate-200">
+    <!-- Header ala IG -->
+    <div class="bg-white shadow-sm rounded-xl p-6 max-w-4xl mx-auto">
+      <div class="flex items-center gap-6">
+        <div class="w-28 h-28 rounded-full bg-gray-300 flex justify-center items-center text-white text-3xl font-bold" id="profileInitials">U</div>
+        <div class="flex-1">
+          <div class="flex items-center gap-3 flex-wrap">
+            <p class="text-2xl font-semibold" id="userName">User</p>
+            <span class="text-sm text-gray-500" id="userEmail"></span>
+          </div>
+          <div class="flex gap-8 mt-3 text-center">
+            <div>
+              <div class="font-semibold" id="ordersCount">0</div>
+              <div class="text-gray-500 text-sm">Pesanan</div>
+            </div>
+            <div>
+              <div class="font-semibold" id="addressShort">-</div>
+              <div class="text-gray-500 text-sm">Alamat</div>
+            </div>
+            <div>
+              <div class="font-semibold" id="phoneShort">-</div>
+              <div class="text-gray-500 text-sm">No HP</div>
+            </div>
+          </div>
+          <div class="mt-4 flex gap-3">
+            <button id="editInfoBtn" class="px-4 py-1 bg-slate-200 rounded hover:bg-slate-300 text-sm">Edit Profil</button>
+            <a href="pesanan.html" class="px-4 py-1 bg-emerald-500 text-white rounded hover:bg-emerald-600 text-sm">Lihat Pesanan</a>
+            <button id="backDashboard" class="px-4 py-1 bg-gray-500 text-white rounded hover:bg-gray-600 text-sm">Kembali</button>
+          </div>
         </div>
+      </div>
+    </div>
 
-        <div class="mt-5 flex flex-col gap-3">
-            <button id="saveBtn" class="bg-emerald-500 text-white py-2 rounded-lg hover:bg-emerald-600 transition">Simpan Perubahan</button>
-            <button id="backDashboard" class="bg-gray-500 text-white py-2 rounded-lg hover:bg-gray-600 transition">Kembali ke Dashboard</button>
+    <!-- Tabs ala IG -->
+    <div class="max-w-4xl mx-auto mt-6">
+      <div class="flex justify-center gap-6 border-b">
+        <button id="tabOrders" class="py-3 border-b-2 border-emerald-500 font-semibold">Pesanan</button>
+        <button id="tabInfo" class="py-3 text-gray-500 hover:text-gray-700">Info</button>
+      </div>
+
+      <!-- Pesanan List -->
+      <div id="ordersSection" class="mt-4 grid gap-3">
+        <div id="ordersEmpty" class="text-center text-gray-500 hidden">Belum ada pesanan.</div>
+        <div id="ordersList" class="grid gap-3"></div>
+      </div>
+
+      <!-- Info Form -->
+      <div id="infoSection" class="mt-6 hidden">
+        <div class="bg-white shadow rounded p-5">
+          <div class="grid md:grid-cols-2 gap-4">
+            <div>
+              <label class="block font-medium">Nama</label>
+              <input type="text" id="name" class="w-full p-2 border rounded bg-slate-100">
+            </div>
+            <div>
+              <label class="block font-medium">Email</label>
+              <input type="email" id="email" class="w-full p-2 border rounded bg-slate-100" disabled>
+            </div>
+            <div>
+              <label class="block font-medium">Alamat</label>
+              <input type="text" id="address" class="w-full p-2 border rounded bg-slate-100">
+            </div>
+            <div>
+              <label class="block font-medium">No HP</label>
+              <input type="text" id="phone" class="w-full p-2 border rounded bg-slate-100">
+            </div>
+          </div>
+          <div class="mt-4">
+            <button id="saveBtn" class="bg-emerald-500 text-white px-4 py-2 rounded hover:bg-emerald-600">Simpan</button>
+          </div>
         </div>
+      </div>
     </div>
 </div>
 
 <script>
     // User login check
-    const loggedInUser = JSON.parse(localStorage.getItem('user'));
+    const loggedInUser = (function(){ try { return JSON.parse(localStorage.getItem('currentUser')); } catch(e){ return null; } })();
     if(!loggedInUser){
         alert('Silakan login terlebih dahulu!');
         window.location.href = 'login.html';
@@ -72,24 +126,97 @@ html{ scroll-behavior: smooth; }
 
     // All profiles
     const allProfiles = JSON.parse(localStorage.getItem('allUserProfiles')) || {};
-    const userProfile = allProfiles[loggedInUser.email] || { name: loggedInUser.name, address: '', phone: '' };
+    const userProfile = allProfiles[loggedInUser.email] || { name: loggedInUser.name || (loggedInUser.email.split('@')[0]), address: '', phone: '' };
 
     // Fill input fields
     document.getElementById('userName').innerText = userProfile.name;
+    document.getElementById('userEmail').innerText = loggedInUser.email;
+    document.getElementById('addressShort').innerText = userProfile.address || '-';
+    document.getElementById('phoneShort').innerText = userProfile.phone || '-';
+    // init Info form fields
+    document.getElementById('name').value = userProfile.name;
+    document.getElementById('email').value = loggedInUser.email;
     document.getElementById('address').value = userProfile.address;
     document.getElementById('phone').value = userProfile.phone;
 
     // Initials
-    document.getElementById('profileInitials').innerText = userProfile.name.split(' ').map(n=>n[0].toUpperCase()).join('');
+    document.getElementById('profileInitials').innerText = userProfile.name.split(' ').map(n=>n[0] ? n[0].toUpperCase() : '').join('') || 'U';
 
     // Save profile
     document.getElementById('saveBtn').addEventListener('click', () => {
-        userProfile.address = document.getElementById('address').value;
-        userProfile.phone = document.getElementById('phone').value;
-        allProfiles[loggedInUser.email] = userProfile;
-        localStorage.setItem('allUserProfiles', JSON.stringify(allProfiles));
-        alert('Perubahan berhasil disimpan!');
+      userProfile.name = document.getElementById('name').value.trim() || userProfile.name;
+      userProfile.address = document.getElementById('address').value;
+      userProfile.phone = document.getElementById('phone').value;
+      allProfiles[loggedInUser.email] = userProfile;
+      localStorage.setItem('allUserProfiles', JSON.stringify(allProfiles));
+      document.getElementById('userName').innerText = userProfile.name;
+      document.getElementById('addressShort').innerText = userProfile.address || '-';
+      document.getElementById('phoneShort').innerText = userProfile.phone || '-';
+      document.getElementById('profileInitials').innerText = userProfile.name.split(' ').map(n=>n[0] ? n[0].toUpperCase() : '').join('') || 'U';
+      const navName = document.getElementById('userNameDisplay');
+      if(navName) navName.textContent = `(${userProfile.name})`;
+      alert('Perubahan berhasil disimpan!');
     });
+
+    // Edit Profil -> buka tab Info
+    const editInfoBtn = document.getElementById('editInfoBtn');
+    if(editInfoBtn){
+      editInfoBtn.addEventListener('click', () => {
+        tabInfo.click();
+        // scroll ke info section untuk pengalaman lebih baik
+        document.getElementById('infoSection').scrollIntoView({ behavior: 'smooth', block: 'start' });
+      });
+    }
+
+    // Tabs behavior
+    const tabOrders = document.getElementById('tabOrders');
+    const tabInfo = document.getElementById('tabInfo');
+    const ordersSection = document.getElementById('ordersSection');
+    const infoSection = document.getElementById('infoSection');
+    tabOrders.addEventListener('click', () => {
+      tabOrders.classList.add('border-emerald-500','font-semibold');
+      tabInfo.classList.remove('border-emerald-500','font-semibold');
+      ordersSection.classList.remove('hidden');
+      infoSection.classList.add('hidden');
+    });
+    tabInfo.addEventListener('click', () => {
+      tabInfo.classList.add('border-emerald-500','font-semibold');
+      tabOrders.classList.remove('border-emerald-500','font-semibold');
+      infoSection.classList.remove('hidden');
+      ordersSection.classList.add('hidden');
+    });
+
+    // Render recent orders for this user
+    function renderOrders(){
+      const allOrders = (function(){ try { return JSON.parse(localStorage.getItem('orders')) || []; } catch(e){ return []; }})();
+      const userOrders = allOrders.filter(o => o.userEmail === loggedInUser.email)
+                                  .sort((a,b)=> b.createdAt.localeCompare(a.createdAt));
+      document.getElementById('ordersCount').innerText = userOrders.length;
+      const list = document.getElementById('ordersList');
+      const empty = document.getElementById('ordersEmpty');
+      list.innerHTML = '';
+      if(userOrders.length === 0){ empty.classList.remove('hidden'); return; }
+      empty.classList.add('hidden');
+      userOrders.forEach(order => {
+        const card = document.createElement('div');
+        card.className = 'bg-white p-4 rounded shadow';
+        const dateStr = new Date(order.createdAt).toLocaleString();
+        card.innerHTML = `
+          <div class=\"flex justify-between items-center mb-2\">
+            <div class=\"font-semibold\">#${order.id}</div>
+            <div class=\"text-sm text-gray-500\">${dateStr}</div>
+          </div>
+          <div class=\"divide-y\">
+            ${order.items.map(it => `
+              <div class=\\\"py-2 flex justify-between\\\">\n                <span>${it.name} <span class=\\\"italic text-gray-400\\\">(${it.type||'-'})</span></span>\n                <span>Rp. ${Number(it.price).toLocaleString()}</span>\n              </div>
+            `).join('')}
+          </div>
+          <div class=\"mt-2 text-right font-bold\">Total: Rp. ${Number(order.total).toLocaleString()}</div>
+        `;
+        list.appendChild(card);
+      });
+    }
+    renderOrders();
 
     // Back dashboard
     document.getElementById('backDashboard').addEventListener('click', () => {
@@ -104,7 +231,7 @@ html{ scroll-behavior: smooth; }
         const mobileLogoutBtn = document.getElementById('mobileLogoutBtn');
 
         if(loggedInUser){
-            userNameDisplay.textContent = `(${loggedInUser.name})`;
+            userNameDisplay.textContent = `(${userProfile.name || loggedInUser.name})`;
             logoutBtn.classList.remove('hidden');
             mobileLogoutBtn.classList.remove('hidden');
             mobileProfileLink.textContent = 'Profil';
@@ -125,7 +252,7 @@ html{ scroll-behavior: smooth; }
     }
 
     function logout(){
-        localStorage.removeItem('user');
+        localStorage.removeItem('currentUser');
         alert('Berhasil logout!');
         window.location.href = 'login.html';
     }
